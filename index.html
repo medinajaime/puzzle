@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>Cyber Riddle Gateway</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --green: #00ff41;
+            --cyan: #00e5ff;
+            --orange: #ff9100;
+            --purple: #d500f9;
+            --red: #ff0033;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Courier New', monospace;
+            background: var(--bg);
+            color: var(--green);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .scanlines {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(rgba(0,255,65,0.08) 50%, rgba(0,0,0,0) 50%);
+            background-size: 100% 2px;
+            pointer-events: none;
+            opacity: 0.35;
+        }
+        h1 { letter-spacing: 2px; text-transform: uppercase; }
+        .container { max-width: 1100px; margin: 0 auto; padding: 40px 20px 80px; position: relative; z-index: 1; }
+        .panel {
+            border: 1px solid var(--green);
+            padding: 20px;
+            margin-bottom: 20px;
+            background: rgba(0,0,0,0.65);
+            box-shadow: 0 0 8px var(--green), inset 0 0 6px rgba(0,255,65,0.4);
+        }
+        .panel .title { font-size: 14px; opacity: 0.8; margin-bottom: 10px; }
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--green);
+            padding: 10px 0;
+            color: var(--green);
+            font-size: 16px;
+            outline: none;
+        }
+        input:focus { animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{ border-color: var(--green);} 50%{ border-color: #9dffb5; }}
+        .btn { display: inline-block; padding: 10px 16px; background: var(--green); color: #000; border: none; cursor: pointer; transition: all .15s ease; font-weight: bold; }
+        .btn:hover { background: #000; color: var(--green); }
+        .btn:active { transform: scale(0.98); }
+        #console {
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--green);
+            box-shadow: inset 0 0 6px var(--green);
+            font-size: 13px;
+        }
+        .modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+        .module {
+            position: relative;
+            padding: 12px;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid var(--green);
+            box-shadow: 0 0 5px var(--green), inset 0 0 5px var(--green);
+        }
+        .module .type { font-size: 12px; opacity: 0.8; }
+        .module .name { font-size: 16px; margin: 6px 0; }
+        .module .time { font-size: 11px; color: #8aff9c; }
+        .module button.close-btn {
+            position: absolute;
+            top: 4px; right: 6px;
+            background: transparent;
+            color: var(--green);
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .module button.close-btn:hover { color: var(--red); }
+        .module[data-type="base64"] { border-color: var(--cyan); box-shadow: 0 0 5px var(--cyan), inset 0 0 5px var(--cyan); }
+        .module[data-type="hex"] { border-color: var(--green); box-shadow: 0 0 5px var(--green), inset 0 0 5px var(--green); }
+        .module[data-type="reverse"] { border-color: var(--orange); box-shadow: 0 0 5px var(--orange), inset 0 0 5px var(--orange); }
+        .module[data-type="caesar"] { border-color: var(--purple); box-shadow: 0 0 5px var(--purple), inset 0 0 5px var(--purple); }
+        .module.corrupted { border-color: var(--red); box-shadow: 0 0 5px var(--red), inset 0 0 5px var(--red); animation: shake 0.8s infinite; }
+        @keyframes shake { 0%{transform: translate(0);} 25%{transform: translate(-1px,1px);} 50%{transform: translate(1px,-1px);} 75%{transform: translate(-1px,-1px);} 100%{transform: translate(0);} }
+        .flex { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+        .half { flex: 1; min-width: 240px; }
+        .muted { color: #9bd6aa; font-size: 12px; }
+    </style>
+</head>
+<body>
+<div class="scanlines"></div>
+<div class="container">
+    <h1>CYBER RIDDLE GATEWAY</h1>
+    <div class="panel">
+        <div class="title">LOGIN CHANNEL</div>
+        <div class="flex">
+            <div class="half">
+                <input type="text" id="studentId" placeholder="Enter Student ID" autocomplete="off">
+            </div>
+            <div>
+                <button class="btn" onclick="login()">LOGIN</button>
+            </div>
+        </div>
+        <div class="muted" id="sessionInfo">Awaiting authentication...</div>
+    </div>
+
+    <div class="panel">
+        <div class="title">UNLOCK MODULE</div>
+        <div class="flex">
+            <div class="half"><input type="text" id="answer" placeholder="Input puzzle answer" autocomplete="off"></div>
+            <div><button class="btn" onclick="unlock()">UNLOCK</button></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="title">INVENTORY</div>
+        <div class="modules" id="modules"></div>
+    </div>
+
+    <div class="panel">
+        <div class="title">DECRYPTOR</div>
+        <div class="muted">Select modules (in order) and press RUN to decode the Initial Cipher.</div>
+        <div class="modules" id="selected"></div>
+        <button class="btn" style="margin-top:10px;" onclick="decrypt()">RUN</button>
+        <div class="muted" id="output"></div>
+    </div>
+
+    <div class="panel">
+        <div class="title">CONSOLE</div>
+        <div id="console"></div>
+    </div>
+</div>
+<script>
+const api = (action) => `api.php?action=${action}`;
+let state = { modules: [], settings: {} };
+
+function log(msg, type='info') {
+    const consoleBox = document.getElementById('console');
+    const line = document.createElement('div');
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    if (type === 'warn') line.style.color = '#ff5555';
+    consoleBox.appendChild(line);
+    consoleBox.scrollTop = consoleBox.scrollHeight;
+}
+
+async function login() {
+    const student_id = document.getElementById('studentId').value.trim();
+    if (!student_id) return;
+    const form = new FormData();
+    form.append('student_id', student_id);
+    const res = await fetch(api('login'), { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.status === 'ok') {
+        state.modules = data.modules;
+        state.settings = data.settings || {};
+        renderModules();
+        document.getElementById('sessionInfo').textContent = `Logged in as ${data.student_id}`;
+        log('Login accepted. Inventory synced.');
+    } else {
+        log('Login failed: ' + data.message, 'warn');
+    }
+}
+
+async function getState() {
+    const res = await fetch(api('get_state'));
+    const data = await res.json();
+    if (data.status === 'ok') {
+        state.modules = data.modules;
+        state.settings = data.settings || {};
+        document.getElementById('sessionInfo').textContent = `Logged in as ${data.student_id}`;
+        renderModules();
+    }
+}
+
+async function unlock() {
+    const answer = document.getElementById('answer').value.trim();
+    if (!answer) return;
+    const form = new FormData();
+    form.append('answer', answer);
+    const res = await fetch(api('unlock'), { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.status === 'ok' && data.module) {
+        state.modules.unshift(data.module);
+        renderModules();
+        if (data.corrupted) {
+            log('[WARNING] CORRUPTED DATA SEGMENT RECEIVED', 'warn');
+        } else {
+            log('Module unlocked: ' + data.module.name);
+        }
+    } else {
+        log('Unlock failed: ' + (data.message || 'unknown'), 'warn');
+    }
+}
+
+function renderModules() {
+    const wrap = document.getElementById('modules');
+    wrap.innerHTML = '';
+    state.modules.forEach(m => {
+        const box = document.createElement('div');
+        box.className = 'module' + (m.is_corrupted ? ' corrupted' : '');
+        box.dataset.type = m.decoder_type || 'corrupted';
+        box.innerHTML = `<button class="close-btn" onclick="discard(${m.id})">[x]</button>` +
+            `<div class="type">${m.is_corrupted ? 'CORRUPTED' : m.decoder_name}</div>` +
+            `<div class="name">${m.name}</div>` +
+            `<div class="time">${m.created_at}</div>` +
+            `<button class="btn" style="margin-top:6px;" onclick="toggleSelect(${m.id})">QUEUE</button>`;
+        wrap.appendChild(box);
+    });
+    renderSelected();
+}
+
+function toggleSelect(id) {
+    const selected = state.selected || [];
+    if (selected.includes(id)) {
+        state.selected = selected.filter(x => x !== id);
+    } else {
+        state.selected = [...selected, id];
+    }
+    renderSelected();
+}
+
+async function discard(id) {
+    const form = new FormData();
+    form.append('module_id', id);
+    const res = await fetch(api('discard'), { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.status === 'ok') {
+        state.modules = data.modules;
+        state.selected = (state.selected || []).filter(x => x !== id);
+        renderModules();
+        log('Module discarded: ' + id);
+    }
+}
+
+function renderSelected() {
+    const wrap = document.getElementById('selected');
+    wrap.innerHTML = '';
+    (state.selected || []).forEach(id => {
+        const module = state.modules.find(m => m.id === id);
+        if (!module) return;
+        const box = document.createElement('div');
+        box.className = 'module' + (module.is_corrupted ? ' corrupted' : '');
+        box.dataset.type = module.decoder_type || 'corrupted';
+        box.innerHTML = `<div class="type">${module.is_corrupted ? 'CORRUPTED' : module.decoder_name}</div>` +
+            `<div class="name">${module.name}</div>`;
+        wrap.appendChild(box);
+    });
+}
+
+async function decrypt() {
+    const sequence = state.selected || [];
+    const res = await fetch(api('decrypt'), { method: 'POST', body: JSON.stringify({ decoders: sequence }) });
+    const data = await res.json();
+    if (data.status === 'ok') {
+        document.getElementById('output').textContent = 'OUTPUT => ' + data.result;
+        log('Decrypt executed.');
+    } else {
+        log('Decrypt failed: ' + data.message, 'warn');
+    }
+}
+
+getState();
+</script>
+</body>
+</html>
