@@ -29,8 +29,8 @@
             pointer-events: none;
             opacity: 0.35;
         }
-        h1 { letter-spacing: 2px; text-transform: uppercase; }
-        .container { max-width: 1100px; margin: 0 auto; padding: 40px 20px 80px; position: relative; z-index: 1; }
+        h1 { letter-spacing: 2px; text-transform: uppercase; text-align: center; margin-top: 20px; }
+        .container { max-width: 1100px; margin: 0 auto; padding: 20px 20px 80px; position: relative; z-index: 1; }
         .panel {
             border: 1px solid var(--green);
             padding: 20px;
@@ -38,7 +38,7 @@
             background: rgba(0,0,0,0.65);
             box-shadow: 0 0 8px var(--green), inset 0 0 6px rgba(0,255,65,0.4);
         }
-        .panel .title { font-size: 14px; opacity: 0.8; margin-bottom: 10px; }
+        .panel .title { font-size: 14px; opacity: 0.8; margin-bottom: 10px; border-bottom: 1px solid #004400; padding-bottom: 5px; }
         input[type="text"], input[type="password"] {
             width: 100%;
             background: transparent;
@@ -49,11 +49,38 @@
             font-size: 16px;
             outline: none;
         }
+        input:disabled {
+            border-bottom-color: #333;
+            color: #666;
+            cursor: not-allowed;
+        }
         input:focus { animation: pulse 1s infinite; }
         @keyframes pulse { 0%,100%{ border-color: var(--green);} 50%{ border-color: #9dffb5; }}
+        
         .btn { display: inline-block; padding: 10px 16px; background: var(--green); color: #000; border: none; cursor: pointer; transition: all .15s ease; font-weight: bold; }
         .btn:hover { background: #000; color: var(--green); }
         .btn:active { transform: scale(0.98); }
+        .btn:disabled { background: #333; color: #555; cursor: not-allowed; pointer-events: none; }
+
+        /* 新增：加密目標顯示區 */
+        .cipher-target-box {
+            text-align: center;
+            margin: 10px 0 20px 0;
+            padding: 15px;
+            border: 1px dashed var(--red);
+            background: rgba(50, 0, 0, 0.2);
+            box-shadow: 0 0 10px rgba(255, 0, 51, 0.2);
+        }
+        .cipher-label { color: var(--red); font-size: 12px; margin-bottom: 5px; letter-spacing: 1px; }
+        .cipher-text { 
+            font-size: 24px; 
+            color: var(--red); 
+            font-weight: bold; 
+            letter-spacing: 2px;
+            word-break: break-all;
+            text-shadow: 0 0 5px var(--red);
+        }
+
         #console {
             background: rgba(0,0,0,0.8);
             padding: 15px;
@@ -99,17 +126,33 @@
 <div class="scanlines"></div>
 <div class="container">
     <h1>CYBER RIDDLE GATEWAY</h1>
+    
     <div class="panel">
-        <div class="title">LOGIN CHANNEL</div>
+        <div class="title">IDENTITY VERIFICATION</div>
         <div class="flex">
             <div class="half">
                 <input type="text" id="studentId" placeholder="Enter Student ID" autocomplete="off">
             </div>
             <div>
-                <button class="btn" onclick="login()">LOGIN</button>
+                <button class="btn" id="loginBtn" onclick="login()">LOGIN</button>
             </div>
         </div>
-        <div class="muted" id="sessionInfo">Awaiting authentication...</div>
+        <div class="muted" id="sessionInfo" style="margin-top: 8px;">Awaiting authentication...</div>
+    </div>
+
+    <div class="panel">
+        <div class="title">DECRYPTOR CORE</div>
+        
+        <div class="cipher-target-box">
+            <div class="cipher-label">/// TARGET CIPHER DETECTED ///</div>
+            <div id="targetCipher" class="cipher-text">WAITING FOR DATA STREAM...</div>
+        </div>
+
+        <div class="muted">Select obtained modules to build the decryption pipeline:</div>
+        <div class="modules" id="selected" style="min-height: 60px; margin: 10px 0; border: 1px dashed #333; padding: 10px;"></div>
+        
+        <button class="btn" onclick="decrypt()">EXECUTE DECRYPTION</button>
+        <div class="muted" id="output" style="margin-top: 10px; font-size: 16px; color: #fff;"></div>
     </div>
 
     <div class="panel">
@@ -121,20 +164,12 @@
     </div>
 
     <div class="panel">
-        <div class="title">INVENTORY</div>
+        <div class="title">INVENTORY STORAGE</div>
         <div class="modules" id="modules"></div>
     </div>
 
     <div class="panel">
-        <div class="title">DECRYPTOR</div>
-        <div class="muted">Select modules (in order) and press RUN to decode the Initial Cipher.</div>
-        <div class="modules" id="selected"></div>
-        <button class="btn" style="margin-top:10px;" onclick="decrypt()">RUN</button>
-        <div class="muted" id="output"></div>
-    </div>
-
-    <div class="panel">
-        <div class="title">CONSOLE</div>
+        <div class="title">SYSTEM CONSOLE</div>
         <div id="console"></div>
     </div>
 </div>
@@ -151,6 +186,27 @@ function log(msg, type='info') {
     consoleBox.scrollTop = consoleBox.scrollHeight;
 }
 
+// 新增：處理登入後的 UI 鎖定與目標顯示
+function updateUIState(studentId) {
+    if (studentId) {
+        // 鎖定輸入框與按鈕
+        const input = document.getElementById('studentId');
+        const btn = document.getElementById('loginBtn');
+        input.value = studentId;
+        input.disabled = true;
+        btn.disabled = true;
+        btn.textContent = "AUTH OK";
+        
+        document.getElementById('sessionInfo').textContent = `ACCESS GRANTED: ${studentId}`;
+        document.getElementById('sessionInfo').style.color = 'var(--green)';
+    }
+    
+    // 更新目標亂碼
+    if (state.settings && state.settings.initial_cipher) {
+        document.getElementById('targetCipher').textContent = state.settings.initial_cipher;
+    }
+}
+
 async function login() {
     const student_id = document.getElementById('studentId').value.trim();
     if (!student_id) return;
@@ -162,7 +218,7 @@ async function login() {
         state.modules = data.modules;
         state.settings = data.settings || {};
         renderModules();
-        document.getElementById('sessionInfo').textContent = `Logged in as ${data.student_id}`;
+        updateUIState(data.student_id); // 呼叫 UI 更新
         log('Login accepted. Inventory synced.');
     } else {
         log('Login failed: ' + data.message, 'warn');
@@ -175,8 +231,8 @@ async function getState() {
     if (data.status === 'ok') {
         state.modules = data.modules;
         state.settings = data.settings || {};
-        document.getElementById('sessionInfo').textContent = `Logged in as ${data.student_id}`;
         renderModules();
+        updateUIState(data.student_id); // 呼叫 UI 更新 (如果已登入)
     }
 }
 
@@ -195,6 +251,7 @@ async function unlock() {
         } else {
             log('Module unlocked: ' + data.module.name);
         }
+        document.getElementById('answer').value = ''; // 清空輸入框方便下一題
     } else {
         log('Unlock failed: ' + (data.message || 'unknown'), 'warn');
     }
@@ -211,7 +268,7 @@ function renderModules() {
             `<div class="type">${m.is_corrupted ? 'CORRUPTED' : m.decoder_name}</div>` +
             `<div class="name">${m.name}</div>` +
             `<div class="time">${m.created_at}</div>` +
-            `<button class="btn" style="margin-top:6px;" onclick="toggleSelect(${m.id})">QUEUE</button>`;
+            `<button class="btn" style="margin-top:6px; width:100%;" onclick="toggleSelect(${m.id})">ADD TO PIPELINE</button>`;
         wrap.appendChild(box);
     });
     renderSelected();
@@ -228,6 +285,7 @@ function toggleSelect(id) {
 }
 
 async function discard(id) {
+    if(!confirm('Delete this module?')) return;
     const form = new FormData();
     form.append('module_id', id);
     const res = await fetch(api('discard'), { method: 'POST', body: form });
@@ -249,24 +307,39 @@ function renderSelected() {
         const box = document.createElement('div');
         box.className = 'module' + (module.is_corrupted ? ' corrupted' : '');
         box.dataset.type = module.decoder_type || 'corrupted';
+        box.style.marginBottom = '0'; // 在 pipeline 中不需要 margin
         box.innerHTML = `<div class="type">${module.is_corrupted ? 'CORRUPTED' : module.decoder_name}</div>` +
-            `<div class="name">${module.name}</div>`;
+            `<div class="name">${module.name}</div>` + 
+            `<button class="btn" style="margin-top:5px; font-size:10px; padding:2px 5px;" onclick="toggleSelect(${module.id})">REMOVE</button>`;
         wrap.appendChild(box);
     });
 }
 
 async function decrypt() {
     const sequence = state.selected || [];
+    if(sequence.length === 0) {
+        log('Pipeline is empty. Add modules first.', 'warn');
+        return;
+    }
     const res = await fetch(api('decrypt'), { method: 'POST', body: JSON.stringify({ decoders: sequence }) });
     const data = await res.json();
     if (data.status === 'ok') {
-        document.getElementById('output').textContent = 'OUTPUT => ' + data.result;
-        log('Decrypt executed.');
+        document.getElementById('output').innerHTML = '<span style="color:#aaa">RESULT ></span> ' + data.result;
+        // 如果解出 Flag，可以給個特別特效
+        if(data.result.includes('FLAG')) {
+            document.getElementById('output').style.color = '#00ff41';
+            document.getElementById('output').style.textShadow = '0 0 10px #00ff41';
+        } else {
+            document.getElementById('output').style.color = '#fff';
+            document.getElementById('output').style.textShadow = 'none';
+        }
+        log('Decrypt sequence executed.');
     } else {
         log('Decrypt failed: ' + data.message, 'warn');
     }
 }
 
+// 啟動時檢查狀態
 getState();
 </script>
 </body>
