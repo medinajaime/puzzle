@@ -11,6 +11,18 @@ define('ADMIN_PASS', 'cs2025');
 
 header('Content-Type: application/json');
 
+function respond(array $data, int $statusCode = 200): void
+{
+    http_response_code($statusCode);
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) {
+        http_response_code(500);
+        echo json_encode(['status' => 'error', 'message' => 'Failed to encode response']);
+        return;
+    }
+    echo $json;
+}
+
 $rawInput = file_get_contents('php://input');
 $request = json_decode($rawInput, true);
 if (!is_array($request)) {
@@ -27,8 +39,7 @@ try {
     ]);
     autoInit($pdo);
 } catch (Exception $e) {
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => 'Database connection failed', 'detail' => $e->getMessage()]);
+    respond(['status' => 'error', 'message' => 'Database connection failed', 'detail' => $e->getMessage()], 500);
     exit;
 }
 
@@ -60,7 +71,7 @@ switch ($action) {
         adminUpdate($pdo);
         break;
     default:
-        echo json_encode(['status' => 'error', 'message' => 'Unknown action']);
+        respond(['status' => 'error', 'message' => 'Unknown action']);
 }
 
 function autoInit(PDO $pdo): void
@@ -136,10 +147,10 @@ function adminLogin(): void
 
     if ($username === ADMIN_USER && $password === ADMIN_PASS) {
         $_SESSION['is_admin'] = true;
-        echo json_encode(['status' => 'ok']);
+        respond(['status' => 'ok']);
     } else {
         http_response_code(401);
-        echo json_encode(['status' => 'error', 'message' => 'Invalid credentials']);
+        respond(['status' => 'error', 'message' => 'Invalid credentials'], 401);
     }
 }
 
@@ -150,7 +161,7 @@ function userLogin(PDO $pdo): void
     $studentId = trim($request['student_id'] ?? '');
     if ($studentId === '') {
         http_response_code(400);
-        echo json_encode(['status' => 'error', 'message' => 'Missing student ID']);
+        respond(['status' => 'error', 'message' => 'Missing student ID'], 400);
         return;
     }
 
@@ -164,7 +175,7 @@ function userLogin(PDO $pdo): void
     $_SESSION['student_id'] = $studentId;
     logAction($pdo, $studentId, 'login', json_encode(['student' => $studentId]));
 
-    echo json_encode([
+    respond([
         'status' => 'ok',
         'student_id' => $studentId,
         'modules' => fetchModules($pdo, $studentId),
@@ -175,11 +186,11 @@ function userLogin(PDO $pdo): void
 function getState(PDO $pdo): void
 {
     if (empty($_SESSION['student_id'])) {
-        echo json_encode(['status' => 'guest']);
+        respond(['status' => 'guest']);
         return;
     }
     $studentId = $_SESSION['student_id'];
-    echo json_encode([
+    respond([
         'status' => 'ok',
         'student_id' => $studentId,
         'modules' => fetchModules($pdo, $studentId),
@@ -193,14 +204,14 @@ function unlockPuzzle(PDO $pdo): void
 
     if (empty($_SESSION['student_id'])) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Not logged in']);
+        respond(['status' => 'error', 'message' => 'Not logged in'], 403);
         return;
     }
     $studentId = $_SESSION['student_id'];
     $answer = trim($request['answer'] ?? '');
     if ($answer === '') {
         http_response_code(400);
-        echo json_encode(['status' => 'error', 'message' => 'No answer provided']);
+        respond(['status' => 'error', 'message' => 'No answer provided'], 400);
         return;
     }
 
@@ -222,7 +233,7 @@ function unlockPuzzle(PDO $pdo): void
 
         logAction($pdo, $studentId, 'unlock_success', json_encode(['answer' => $answer]));
 
-        echo json_encode([
+        respond([
             'status' => 'ok',
             'corrupted' => false,
             'module' => formatModule($pdo, (int)$finalModuleId)
@@ -235,7 +246,7 @@ function unlockPuzzle(PDO $pdo): void
 
         logAction($pdo, $studentId, 'unlock_failure', json_encode(['answer' => $answer]));
 
-        echo json_encode([
+        respond([
             'status' => 'ok',
             'corrupted' => true,
             'module' => formatModule($pdo, $newModuleId)
@@ -249,20 +260,20 @@ function discardModule(PDO $pdo): void
 
     if (empty($_SESSION['student_id'])) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Not logged in']);
+        respond(['status' => 'error', 'message' => 'Not logged in'], 403);
         return;
     }
     $studentId = $_SESSION['student_id'];
     $moduleId = (int)($request['module_id'] ?? 0);
     if ($moduleId <= 0) {
         http_response_code(400);
-        echo json_encode(['status' => 'error', 'message' => 'Invalid module']);
+        respond(['status' => 'error', 'message' => 'Invalid module'], 400);
         return;
     }
     $del = $pdo->prepare('DELETE FROM student_modules WHERE id = ? AND student_id = ?');
     $del->execute([$moduleId, $studentId]);
     logAction($pdo, $studentId, 'discard', json_encode(['module_id' => $moduleId]));
-    echo json_encode(['status' => 'ok', 'modules' => fetchModules($pdo, $studentId)]);
+    respond(['status' => 'ok', 'modules' => fetchModules($pdo, $studentId)]);
 }
 
 function decryptPayload(PDO $pdo): void
@@ -271,20 +282,20 @@ function decryptPayload(PDO $pdo): void
 
     if (empty($_SESSION['student_id'])) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Not logged in']);
+        respond(['status' => 'error', 'message' => 'Not logged in'], 403);
         return;
     }
     $studentId = $_SESSION['student_id'];
     $sequence = $request['decoders'] ?? $request['decodes'] ?? [];
     if (!is_array($sequence)) {
         http_response_code(400);
-        echo json_encode(['status' => 'error', 'message' => 'Invalid decoder sequence']);
+        respond(['status' => 'error', 'message' => 'Invalid decoder sequence'], 400);
         return;
     }
 
     $cipher = fetchSettings($pdo)['initial_cipher'] ?? '';
     if (empty($sequence)) {
-        echo json_encode(['status' => 'ok', 'result' => $cipher]);
+        respond(['status' => 'ok', 'result' => $cipher]);
         return;
     }
 
@@ -302,14 +313,14 @@ function decryptPayload(PDO $pdo): void
     }
 
     logAction($pdo, $studentId, 'decrypt', json_encode(['sequence' => $sequence]));
-    echo json_encode(['status' => 'ok', 'result' => $result]);
+    respond(['status' => 'ok', 'result' => $result]);
 }
 
 function adminData(PDO $pdo): void
 {
     if (empty($_SESSION['is_admin'])) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Admin only']);
+        respond(['status' => 'error', 'message' => 'Admin only'], 403);
         return;
     }
 
@@ -317,7 +328,7 @@ function adminData(PDO $pdo): void
     $puzzles = $pdo->query('SELECT * FROM puzzles ORDER BY id ASC')->fetchAll();
     $settings = fetchSettings($pdo);
 
-    echo json_encode(['status' => 'ok', 'logs' => $logs, 'puzzles' => $puzzles, 'settings' => $settings]);
+    respond(['status' => 'ok', 'logs' => $logs, 'puzzles' => $puzzles, 'settings' => $settings]);
 }
 
 function adminUpdate(PDO $pdo): void
@@ -326,7 +337,7 @@ function adminUpdate(PDO $pdo): void
 
     if (empty($_SESSION['is_admin'])) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Admin only']);
+        respond(['status' => 'error', 'message' => 'Admin only'], 403);
         return;
     }
     $payload = $request;
@@ -356,7 +367,7 @@ function adminUpdate(PDO $pdo): void
         }
     }
 
-    echo json_encode(['status' => 'ok']);
+    respond(['status' => 'ok']);
 }
 
 function fetchSettings(PDO $pdo): array
