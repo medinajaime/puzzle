@@ -36,6 +36,7 @@ try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
     ]);
     autoInit($pdo);
 } catch (Exception $e) {
@@ -142,8 +143,8 @@ function adminLogin(): void
 {
     global $request;
 
-    $username = $request['username'] ?? '';
-    $password = $request['password'] ?? '';
+    $username = sanitizeString($request['username'] ?? '');
+    $password = sanitizeString($request['password'] ?? '');
 
     if ($username === ADMIN_USER && $password === ADMIN_PASS) {
         $_SESSION['is_admin'] = true;
@@ -158,7 +159,7 @@ function userLogin(PDO $pdo): void
 {
     global $request;
 
-    $studentId = trim($request['student_id'] ?? '');
+    $studentId = sanitizeString($request['student_id'] ?? '');
     if ($studentId === '') {
         http_response_code(400);
         respond(['status' => 'error', 'message' => 'Missing student ID'], 400);
@@ -208,7 +209,7 @@ function unlockPuzzle(PDO $pdo): void
         return;
     }
     $studentId = $_SESSION['student_id'];
-    $answer = trim($request['answer'] ?? '');
+    $answer = sanitizeString($request['answer'] ?? '');
     if ($answer === '') {
         http_response_code(400);
         respond(['status' => 'error', 'message' => 'No answer provided'], 400);
@@ -264,7 +265,7 @@ function discardModule(PDO $pdo): void
         return;
     }
     $studentId = $_SESSION['student_id'];
-    $moduleId = (int)($request['module_id'] ?? 0);
+    $moduleId = sanitizeInt($request['module_id'] ?? 0);
     if ($moduleId <= 0) {
         http_response_code(400);
         respond(['status' => 'error', 'message' => 'Invalid module'], 400);
@@ -301,7 +302,7 @@ function decryptPayload(PDO $pdo): void
 
     $result = $cipher;
     foreach ($sequence as $moduleId) {
-        $module = fetchModuleById($pdo, $studentId, (int)$moduleId);
+        $module = fetchModuleById($pdo, $studentId, sanitizeInt($moduleId));
         if (!$module) {
             continue;
         }
@@ -340,17 +341,17 @@ function adminUpdate(PDO $pdo): void
         respond(['status' => 'error', 'message' => 'Admin only'], 403);
         return;
     }
-    $payload = $request;
+    $payload = filterRequestPayload($request);
 
     if (!empty($payload['puzzles'])) {
         $stmt = $pdo->prepare('UPDATE puzzles SET answer = ?, decoder_name = ?, decoder_type = ?, puzzle_code = ? WHERE id = ?');
         foreach ($payload['puzzles'] as $p) {
             $stmt->execute([
-                $p['answer'] ?? '',
-                $p['decoder_name'] ?? '',
-                $p['decoder_type'] ?? '',
-                $p['puzzle_code'] ?? '',
-                $p['id']
+                sanitizeString($p['answer'] ?? ''),
+                sanitizeString($p['decoder_name'] ?? ''),
+                sanitizeString($p['decoder_type'] ?? ''),
+                sanitizeString($p['puzzle_code'] ?? ''),
+                sanitizeInt($p['id'] ?? 0)
             ]);
         }
     }
@@ -363,7 +364,10 @@ function adminUpdate(PDO $pdo): void
 
         $stmt = $pdo->prepare('REPLACE INTO settings (setting_key, setting_value) VALUES (?, ?)');
         foreach ($payload['settings'] as $key => $value) {
-            $stmt->execute([$key, $value]);
+            $stmt->execute([
+                sanitizeString($key),
+                sanitizeString((string)$value)
+            ]);
         }
     }
 
@@ -421,14 +425,19 @@ function formatModule(PDO $pdo, int $moduleId): ?array
 function fetchModuleById(PDO $pdo, string $studentId, int $moduleId): ?array
 {
     $stmt = $pdo->prepare('SELECT sm.*, p.decoder_type, p.decoder_name, p.puzzle_code FROM student_modules sm LEFT JOIN puzzles p ON sm.puzzle_id = p.id WHERE sm.id = ? AND sm.student_id = ?');
-    $stmt->execute([$moduleId, $studentId]);
+    $stmt->execute([sanitizeInt($moduleId), sanitizeString($studentId)]);
     return $stmt->fetch() ?: null;
 }
 
 function logAction(PDO $pdo, ?string $studentId, string $action, string $payload = ''): void
 {
     $stmt = $pdo->prepare('INSERT INTO game_logs (student_id, action, payload, ip_address) VALUES (?, ?, ?, ?)');
-    $stmt->execute([$studentId, $action, $payload, $_SERVER['REMOTE_ADDR'] ?? 'unknown']);
+    $stmt->execute([
+        $studentId ? sanitizeString($studentId) : null,
+        sanitizeString($action),
+        sanitizeString($payload),
+        sanitizeString($_SERVER['REMOTE_ADDR'] ?? 'unknown')
+    ]);
 }
 
 function generateCorruptedLogic(): string
@@ -495,5 +504,28 @@ function buildInitialCipher(string $flag): string
     $cipher = strrev($cipher);
     $cipher = xorCipher($cipher, 0x5A);
     return base64_encode($cipher);
+}
+
+function sanitizeString(string $value): string
+{
+    return trim(str_replace(["\0", "\n", "\r", "\x1a"], '', $value));
+}
+
+function sanitizeInt($value): int
+{
+    return filter_var($value, FILTER_VALIDATE_INT) !== false ? (int)$value : 0;
+}
+
+function filterRequestPayload(array $payload): array
+{
+    $clean = [];
+    foreach ($payload as $key => $value) {
+        if (is_array($value)) {
+            $clean[sanitizeString((string)$key)] = filterRequestPayload($value);
+        } else {
+            $clean[sanitizeString((string)$key)] = is_string($value) ? sanitizeString($value) : $value;
+        }
+    }
+    return $clean;
 }
 ?>
