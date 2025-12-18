@@ -28,9 +28,6 @@ $request = json_decode($rawInput, true);
 if (!is_array($request)) {
     $request = [];
 }
-if (empty($request) && !empty($_POST)) {
-    $request = $_POST;
-}
 
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, [
@@ -216,19 +213,28 @@ function unlockPuzzle(PDO $pdo): void
         return;
     }
 
-    $stmt = $pdo->prepare('SELECT * FROM puzzles WHERE LOWER(answer) = LOWER(?)');
-    $stmt->execute([$answer]);
-    $puzzle = $stmt->fetch();
+    $puzzles = $pdo->query('SELECT * FROM puzzles')->fetchAll();
+    $matchedPuzzle = null;
 
-    if ($puzzle) {
+    foreach ($puzzles as $puzzle) {
+        $candidates = array_map('sanitizeString', array_map('trim', explode('|', $puzzle['answer'])));
+        foreach ($candidates as $candidate) {
+            if ($candidate !== '' && strcasecmp($candidate, $answer) === 0) {
+                $matchedPuzzle = $puzzle;
+                break 2;
+            }
+        }
+    }
+
+    if ($matchedPuzzle) {
         $check = $pdo->prepare('SELECT id FROM student_modules WHERE student_id = ? AND puzzle_id = ?');
-        $check->execute([$studentId, $puzzle['id']]);
+        $check->execute([$studentId, $matchedPuzzle['id']]);
         $existingId = $check->fetchColumn();
         $finalModuleId = $existingId ?: null;
 
         if (!$existingId) {
             $insert = $pdo->prepare('INSERT INTO student_modules (student_id, puzzle_id, is_corrupted, custom_name, custom_logic) VALUES (?, ?, 0, ?, ?)');
-            $insert->execute([$studentId, $puzzle['id'], $puzzle['puzzle_code'], $puzzle['decoder_type']]);
+            $insert->execute([$studentId, $matchedPuzzle['id'], $matchedPuzzle['puzzle_code'], $matchedPuzzle['decoder_type']]);
             $finalModuleId = (int)$pdo->lastInsertId();
         }
 
