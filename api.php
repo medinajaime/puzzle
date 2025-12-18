@@ -227,10 +227,10 @@ function unlockPuzzle(PDO $pdo): void
     }
 
     if ($matchedPuzzle) {
-        $check = $pdo->prepare('SELECT id FROM student_modules WHERE student_id = ? AND puzzle_id = ?');
-        $check->execute([$studentId, $matchedPuzzle['id']]);
+        $check = $pdo->prepare('SELECT id FROM student_modules WHERE student_id = ? AND custom_name = ? AND is_corrupted = 0');
+        $check->execute([$studentId, $matchedPuzzle['puzzle_code']]);
         $existingId = $check->fetchColumn();
-        $finalModuleId = $existingId ?: null;
+        $finalModuleId = $existingId ? (int)$existingId : null;
 
         if (!$existingId) {
             $insert = $pdo->prepare('INSERT INTO student_modules (student_id, puzzle_id, is_corrupted, custom_name, custom_logic) VALUES (?, ?, 0, ?, ?)');
