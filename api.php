@@ -419,7 +419,8 @@ function applyDecoder(string $input, string $type): string
             $decoded = base64_decode($input, true);
             return $decoded !== false ? $decoded : $input;
         case 'hex':
-            $decoded = hex2bin(preg_replace('/[^0-9a-f]/i', '', $input));
+            $clean = preg_replace('/[^0-9a-fA-F]/', '', $input);
+            $decoded = hex2bin($clean);
             return $decoded !== false ? $decoded : $input;
         case 'reverse':
             return strrev($input);
@@ -433,13 +434,13 @@ function applyDecoder(string $input, string $type): string
 function caesarShift(string $input, int $shift): string
 {
     $result = '';
-    $shift = (($shift % 26) + 26) % 26;
+    $shift = ($shift % 26 + 26) % 26;
 
     foreach (str_split($input) as $char) {
         if (ctype_alpha($char)) {
             $base = ctype_upper($char) ? ord('A') : ord('a');
             $offset = ord($char) - $base;
-            $rotated = (($offset + $shift) % 26 + 26) % 26;
+            $rotated = ($offset + $shift) % 26;
             $result .= chr($base + $rotated);
         } else {
             $result .= $char;
