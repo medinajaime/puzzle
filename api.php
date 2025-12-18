@@ -1,15 +1,13 @@
 <?php
 session_start();
 
-// Database credentials - fill in before deployment
 $host = 'localhost';
 $dbname = 'cs_party';
 $user = 'admin';
 $pass = 'password';
 
-// Admin credentials
-const ADMIN_USER = 'root';
-const ADMIN_PASS = 'cs2025';
+define('ADMIN_USER', 'root');
+define('ADMIN_PASS', 'cs2025');
 
 header('Content-Type: application/json');
 
@@ -96,11 +94,8 @@ function autoInit(PDO $pdo): void
         setting_value TEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    // 1. 初始化謎題 (Puzzles)
     $count = (int)$pdo->query('SELECT COUNT(*) FROM puzzles')->fetchColumn();
     if ($count === 0) {
-        // 這裡定義了四個解碼器，我們假設正確的解題順序是：
-        // Base64 (最外層) -> Hex -> Reverse -> Caesar (最內層，解開就是 Flag)
         $seed = [
             ['Neon Cipher', 'SPECTRUM', 'base64', 'Spectral Base64 Decoder'],
             ['Hex Relay', '7E57', 'hex', 'Hexadecimal Relay'],
@@ -113,39 +108,16 @@ function autoInit(PDO $pdo): void
         }
     }
 
-    // 2. 初始化設定 (Settings) - 這裡是修改重點！
     $settingsCount = (int)$pdo->query('SELECT COUNT(*) FROM settings')->fetchColumn();
     if ($settingsCount === 0) {
-        $finalFlag = 'FLAG{CSIE_CYBERPUNK_READY}'; // 這是最終目標
-
-        // --- 動態生成 Initial Cipher (加密過程) ---
-        // 我們要模擬把 Flag 包在層層加密裡
-        // 解題順序若是: Base64 -> Hex -> Reverse -> Caesar
-        // 那加密順序就是反過來: Caesar Encode -> Reverse -> Hex Encode -> Base64 Encode
-
-        $cipher = $finalFlag;
-
-        // Layer 1: Caesar Encode (解密是 +3，所以加密要 -3，或者 +3 視你的邏輯而定)
-        // 假設解碼器是 "Caesar Shift +3" (代表每個字元被 -3 了，要 +3 加回來? 或是 +3 位移?)
-        // 為了簡單，假設解碼器會執行 caesarShift($str, 3)。
-        // 那我們加密時就要執行 caesarShift($str, -3)。
-        $cipher = caesarShift($cipher, -3);
-
-        // Layer 2: Reverse (反轉)
-        $cipher = strrev($cipher);
-
-        // Layer 3: Hex Encode (轉成 16 進制)
-        $cipher = bin2hex($cipher);
-
-        // Layer 4: Base64 Encode (轉成 Base64)
-        $cipher = base64_encode($cipher);
-
-        // 寫入資料庫
+        $finalFlag = 'FLAG{CSIE_CYBERPUNK_READY}';
+        $cipher = buildInitialCipher($finalFlag);
         $stmt = $pdo->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)');
-        $stmt->execute(['initial_cipher', $cipher]); // 存入算出來的亂碼
+        $stmt->execute(['initial_cipher', $cipher]);
         $stmt->execute(['final_flag', $finalFlag]);
     }
 }
+
 function adminLogin(): void
 {
     $username = $_POST['username'] ?? '';
@@ -179,7 +151,12 @@ function userLogin(PDO $pdo): void
     $_SESSION['student_id'] = $studentId;
     logAction($pdo, $studentId, 'login', json_encode(['student' => $studentId]));
 
-    echo json_encode(['status' => 'ok', 'student_id' => $studentId, 'modules' => fetchModules($pdo, $studentId), 'settings' => fetchSettings($pdo)]);
+    echo json_encode([
+        'status' => 'ok',
+        'student_id' => $studentId,
+        'modules' => fetchModules($pdo, $studentId),
+        'settings' => fetchSettings($pdo)
+    ]);
 }
 
 function getState(PDO $pdo): void
@@ -217,46 +194,40 @@ function unlockPuzzle(PDO $pdo): void
     $puzzle = $stmt->fetch();
 
     if ($puzzle) {
-        // --- 答對的情況 ---
         $check = $pdo->prepare('SELECT id FROM student_modules WHERE student_id = ? AND puzzle_id = ?');
         $check->execute([$studentId, $puzzle['id']]);
-        
         $existingId = $check->fetchColumn();
-        $finalModuleId = 0;
+        $finalModuleId = $existingId ?: null;
 
         if (!$existingId) {
             $insert = $pdo->prepare('INSERT INTO student_modules (student_id, puzzle_id, is_corrupted, custom_name, custom_logic) VALUES (?, ?, 0, ?, ?)');
             $insert->execute([$studentId, $puzzle['id'], $puzzle['puzzle_code'], $puzzle['decoder_type']]);
-            $finalModuleId = $pdo->lastInsertId(); // [修正] 立刻抓取 ID
-        } else {
-            $finalModuleId = $existingId;
+            $finalModuleId = (int)$pdo->lastInsertId();
         }
 
         logAction($pdo, $studentId, 'unlock_success', json_encode(['answer' => $answer]));
-        
-        echo json_encode([
-            'status' => 'ok', 
-            'corrupted' => false, 
-            'module' => formatModule($pdo, $finalModuleId)
-        ]);
 
+        echo json_encode([
+            'status' => 'ok',
+            'corrupted' => false,
+            'module' => formatModule($pdo, (int)$finalModuleId)
+        ]);
     } else {
-        // --- 答錯的情況 (獲得壞模組) ---
         $corruptLogic = generateCorruptedLogic();
         $insert = $pdo->prepare('INSERT INTO student_modules (student_id, puzzle_id, is_corrupted, custom_name, custom_logic) VALUES (?, NULL, 1, ?, ?)');
         $insert->execute([$studentId, 'Corrupted Fragment', $corruptLogic]);
-        
-        $newModuleId = $pdo->lastInsertId(); // [修正] 在寫 Log 前，立刻把這個壞模組的 ID 存下來
-        
+        $newModuleId = (int)$pdo->lastInsertId();
+
         logAction($pdo, $studentId, 'unlock_failure', json_encode(['answer' => $answer]));
-        
+
         echo json_encode([
-            'status' => 'ok', 
-            'corrupted' => true, 
-            'module' => formatModule($pdo, $newModuleId) // 使用剛存下來的正確 ID
+            'status' => 'ok',
+            'corrupted' => true,
+            'module' => formatModule($pdo, $newModuleId)
         ]);
     }
 }
+
 function discardModule(PDO $pdo): void
 {
     if (empty($_SESSION['student_id'])) {
@@ -336,7 +307,6 @@ function adminUpdate(PDO $pdo): void
     }
     $payload = json_decode(file_get_contents('php://input'), true) ?? [];
 
-    // 更新題目
     if (!empty($payload['puzzles'])) {
         $stmt = $pdo->prepare('UPDATE puzzles SET answer = ?, decoder_name = ?, decoder_type = ?, puzzle_code = ? WHERE id = ?');
         foreach ($payload['puzzles'] as $p) {
@@ -350,21 +320,10 @@ function adminUpdate(PDO $pdo): void
         }
     }
 
-    // 更新設定 (包含自動計算 Cipher 邏輯)
     if (!empty($payload['settings'])) {
-        // [新增] 如果這次更新包含 final_flag，我們就自動重新計算 initial_cipher
         if (isset($payload['settings']['final_flag'])) {
             $flag = $payload['settings']['final_flag'];
-
-            // 執行加密邏輯 (反向操作): Caesar(-3) -> Reverse -> Hex -> Base64
-            // 這裡會用到下方修正後的 caesarShift
-            $cipher = caesarShift($flag, -3);
-            $cipher = strrev($cipher);
-            $cipher = bin2hex($cipher);
-            $cipher = base64_encode($cipher);
-
-            // 強制將算好的 Cipher 寫入設定
-            $payload['settings']['initial_cipher'] = $cipher;
+            $payload['settings']['initial_cipher'] = buildInitialCipher($flag);
         }
 
         $stmt = $pdo->prepare('REPLACE INTO settings (setting_key, setting_value) VALUES (?, ?)');
@@ -431,13 +390,6 @@ function fetchModuleById(PDO $pdo, string $studentId, int $moduleId): ?array
     return $stmt->fetch() ?: null;
 }
 
-function getExistingModuleId(PDO $pdo, string $studentId, int $puzzleId): int
-{
-    $stmt = $pdo->prepare('SELECT id FROM student_modules WHERE student_id = ? AND puzzle_id = ? LIMIT 1');
-    $stmt->execute([$studentId, $puzzleId]);
-    return (int)($stmt->fetchColumn() ?: 0);
-}
-
 function logAction(PDO $pdo, ?string $studentId, string $action, string $payload = ''): void
 {
     $stmt = $pdo->prepare('INSERT INTO game_logs (student_id, action, payload, ip_address) VALUES (?, ?, ?, ?)');
@@ -481,18 +433,26 @@ function applyDecoder(string $input, string $type): string
 function caesarShift(string $input, int $shift): string
 {
     $result = '';
-    // 確保 shift 結果為正數 (數學上的模運算)
-    $shift = $shift % 26; 
-    
+    $shift = (($shift % 26) + 26) % 26;
+
     foreach (str_split($input) as $char) {
         if (ctype_alpha($char)) {
             $base = ctype_upper($char) ? ord('A') : ord('a');
-            // ((x + shift) % 26 + 26) % 26 這是處理負數 mod 的標準公式
-            $result .= chr(($base + ((ord($char) - $base + $shift) % 26 + 26) % 26));
+            $offset = ord($char) - $base;
+            $rotated = (($offset + $shift) % 26 + 26) % 26;
+            $result .= chr($base + $rotated);
         } else {
             $result .= $char;
         }
     }
     return $result;
+}
+
+function buildInitialCipher(string $flag): string
+{
+    $cipher = caesarShift($flag, -3);
+    $cipher = strrev($cipher);
+    $cipher = bin2hex($cipher);
+    return base64_encode($cipher);
 }
 ?>
