@@ -106,12 +106,15 @@ let adminState = { puzzles: [], settings: {}, logs: [] };
 
 // 管理員登入
 async function adminLogin() {
-    const form = new FormData();
-    form.append('username', document.getElementById('adminUser').value);
-    form.append('password', document.getElementById('adminPass').value);
-    
     try {
-        const res = await fetch(api('admin_login'), { method: 'POST', body: form });
+        const res = await fetch(api('admin_login'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: document.getElementById('adminUser').value,
+                password: document.getElementById('adminPass').value
+            })
+        });
         if (res.status === 200) {
             document.getElementById('loginCard').style.display = 'none';
             document.getElementById('dashboard').style.display = 'block';
@@ -127,7 +130,7 @@ async function adminLogin() {
 // 核心載入函式：isAutoRefresh 控制是否更新輸入框
 async function loadAdminData(isAutoRefresh = false) {
     try {
-        const res = await fetch(api('admin_data'));
+        const res = await fetch(api('admin_data'), { headers: { 'Content-Type': 'application/json' } });
         if (res.status !== 200) return;
         const data = await res.json();
         if (data.status !== 'ok') return;
@@ -207,9 +210,13 @@ async function savePuzzle(id) {
     });
     
     payload.puzzles.push(puzzle);
-    
+
     try {
-        await fetch(api('admin_update'), { method: 'POST', body: JSON.stringify(payload) });
+        await fetch(api('admin_update'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
         // 儲存後，強制刷新輸入框，確保顯示正確
         loadAdminData(false);
         alert('Puzzle updated!');
@@ -224,9 +231,13 @@ async function saveSettings() {
         // 我們只送 final_flag，讓後端自動算 cipher
         final_flag: document.getElementById('finalFlag').value
     }};
-    
+
     try {
-        await fetch(api('admin_update'), { method: 'POST', body: JSON.stringify(payload) });
+        await fetch(api('admin_update'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
         // 儲存後，強制刷新 (false)，這樣你才能看到新算出來的 initial_cipher
         await loadAdminData(false);
         alert('Settings Saved! Cipher has been recalculated.');
