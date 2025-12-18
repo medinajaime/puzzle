@@ -284,6 +284,19 @@ function log(msg, type = 'info') {
     consoleBox.scrollTop = consoleBox.scrollHeight;
 }
 
+async function parseJsonResponse(res) {
+    const text = await res.text();
+    if (!text) {
+        return { status: 'error', message: 'Empty response from server.' };
+    }
+    try {
+        return JSON.parse(text);
+    } catch (err) {
+        console.error('Invalid JSON response', err, text);
+        return { status: 'error', message: 'Received malformed data from server.' };
+    }
+}
+
 function updateUIState(studentId) {
     if (studentId) {
         const input = document.getElementById('studentId');
@@ -308,7 +321,7 @@ async function login() {
     const form = new FormData();
     form.append('student_id', student_id);
     const res = await fetch(api('login'), { method: 'POST', body: form });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (data.status === 'ok') {
         state.modules = data.modules;
         state.settings = data.settings || {};
@@ -323,7 +336,7 @@ async function login() {
 
 async function getState() {
     const res = await fetch(api('get_state'));
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (data.status === 'ok') {
         state.modules = data.modules;
         state.settings = data.settings || {};
@@ -339,7 +352,7 @@ async function unlock() {
     const form = new FormData();
     form.append('answer', answer);
     const res = await fetch(api('unlock'), { method: 'POST', body: form });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (data.status === 'ok' && data.module) {
         state.modules.unshift(data.module);
         renderModules();
@@ -388,7 +401,7 @@ async function discard(id) {
     const form = new FormData();
     form.append('module_id', id);
     const res = await fetch(api('discard'), { method: 'POST', body: form });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (data.status === 'ok') {
         state.modules = data.modules;
         state.selected = (state.selected || []).filter(x => x !== id);
@@ -421,7 +434,7 @@ async function decrypt() {
         return;
     }
     const res = await fetch(api('decrypt'), { method: 'POST', body: JSON.stringify({ decoders: sequence }) });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (data.status === 'ok') {
         document.getElementById('output').innerHTML = '<span style="color:#aaa">RESULT ></span> ' + data.result;
         if (data.result.includes('FLAG')) {
