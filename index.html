@@ -359,8 +359,13 @@ async function unlock() {
     });
     const data = await parseJsonResponse(res);
     if (data.status === 'ok' && data.module) {
-        state.modules.unshift(data.module);
-        renderModules();
+        const exists = state.modules.some(m => m.id === data.module.id);
+        if (!exists) {
+            state.modules.unshift(data.module);
+            renderModules();
+        } else {
+            log('Module already in inventory');
+        }
         if (data.corrupted) {
             log('[WARNING] CORRUPTED DATA SEGMENT RECEIVED', 'warn');
         } else {
