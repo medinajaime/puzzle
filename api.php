@@ -98,7 +98,7 @@ function autoInit(PDO $pdo): void
     if ($count === 0) {
         $seed = [
             ['Neon Cipher', 'SPECTRUM', 'base64', 'Spectral Base64 Decoder'],
-            ['Hex Relay', '7E57', 'hex', 'Hexadecimal Relay'],
+            ['Atbash Mirror', '7E57', 'atbash', 'Atbash Mirror'],
             ['Mirror Gate', 'REFRACT', 'reverse', 'Reverse Mirror'],
             ['Shift Core', 'POLAR', 'caesar', 'Caesar Shift +3'],
         ];
@@ -418,10 +418,8 @@ function applyDecoder(string $input, string $type): string
         case 'base64':
             $decoded = base64_decode($input, true);
             return $decoded !== false ? $decoded : $input;
-        case 'hex':
-            $clean = preg_replace('/[^0-9a-fA-F]/', '', $input);
-            $decoded = hex2bin($clean);
-            return $decoded !== false ? $decoded : $input;
+        case 'atbash':
+            return atbash($input);
         case 'reverse':
             return strrev($input);
         case 'caesar':
@@ -449,11 +447,16 @@ function caesarShift(string $input, int $shift): string
     return $result;
 }
 
+function atbash(string $input): string
+{
+    return strtr($input, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 'ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkjihgfedcba');
+}
+
 function buildInitialCipher(string $flag): string
 {
     $cipher = caesarShift($flag, -3);
     $cipher = strrev($cipher);
-    $cipher = bin2hex($cipher);
+    $cipher = atbash($cipher);
     return base64_encode($cipher);
 }
 ?>
