@@ -275,7 +275,7 @@ function decryptPayload(PDO $pdo): void
         return;
     }
     $studentId = $_SESSION['student_id'];
-    $sequence = $request['decoders'] ?? [];
+    $sequence = $request['decoders'] ?? $request['decodes'] ?? [];
     if (!is_array($sequence)) {
         http_response_code(400);
         echo json_encode(['status' => 'error', 'message' => 'Invalid decoder sequence']);
