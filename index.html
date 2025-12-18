@@ -12,15 +12,19 @@
             --purple: #d500f9;
             --red: #ff0033;
         }
+
         * { box-sizing: border-box; }
+
         body {
-            margin: 0; padding: 0;
+            margin: 0;
+            padding: 0;
             font-family: 'Courier New', monospace;
             background: var(--bg);
             color: var(--green);
             min-height: 100vh;
             overflow-x: hidden;
         }
+
         .scanlines {
             position: fixed;
             inset: 0;
@@ -29,17 +33,40 @@
             pointer-events: none;
             opacity: 0.35;
         }
-        h1 { letter-spacing: 2px; text-transform: uppercase; text-align: center; margin-top: 20px; }
-        .container { max-width: 1100px; margin: 0 auto; padding: 20px 20px 80px; position: relative; z-index: 1; }
+
+        h1 {
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 20px 24px 80px;
+            position: relative;
+            z-index: 1;
+        }
+
         .panel {
             border: 1px solid var(--green);
             padding: 20px;
-            margin-bottom: 20px;
+            margin-bottom: 24px;
             background: rgba(0,0,0,0.65);
             box-shadow: 0 0 8px var(--green), inset 0 0 6px rgba(0,255,65,0.4);
         }
-        .panel .title { font-size: 14px; opacity: 0.8; margin-bottom: 10px; border-bottom: 1px solid #004400; padding-bottom: 5px; }
-        input[type="text"], input[type="password"] {
+
+        .panel .title {
+            font-size: 14px;
+            opacity: 0.8;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #004400;
+            padding-bottom: 5px;
+        }
+
+        input[type="text"],
+        input[type="password"] {
             width: 100%;
             background: transparent;
             border: none;
@@ -49,20 +76,35 @@
             font-size: 16px;
             outline: none;
         }
+
         input:disabled {
             border-bottom-color: #333;
             color: #666;
             cursor: not-allowed;
         }
+
         input:focus { animation: pulse 1s infinite; }
-        @keyframes pulse { 0%,100%{ border-color: var(--green);} 50%{ border-color: #9dffb5; }}
-        
-        .btn { display: inline-block; padding: 10px 16px; background: var(--green); color: #000; border: none; cursor: pointer; transition: all .15s ease; font-weight: bold; }
+
+        @keyframes pulse {
+            0%, 100% { border-color: var(--green); }
+            50% { border-color: #9dffb5; }
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 10px 16px;
+            background: var(--green);
+            color: #000;
+            border: none;
+            cursor: pointer;
+            transition: all .15s ease;
+            font-weight: bold;
+        }
+
         .btn:hover { background: #000; color: var(--green); }
         .btn:active { transform: scale(0.98); }
         .btn:disabled { background: #333; color: #555; cursor: not-allowed; pointer-events: none; }
 
-        /* 新增：加密目標顯示區 */
         .cipher-target-box {
             text-align: center;
             margin: 10px 0 20px 0;
@@ -71,11 +113,18 @@
             background: rgba(50, 0, 0, 0.2);
             box-shadow: 0 0 10px rgba(255, 0, 51, 0.2);
         }
-        .cipher-label { color: var(--red); font-size: 12px; margin-bottom: 5px; letter-spacing: 1px; }
-        .cipher-text { 
-            font-size: 24px; 
-            color: var(--red); 
-            font-weight: bold; 
+
+        .cipher-label {
+            color: var(--red);
+            font-size: 12px;
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+        }
+
+        .cipher-text {
+            font-size: 24px;
+            color: var(--red);
+            font-weight: bold;
             letter-spacing: 2px;
             word-break: break-all;
             text-shadow: 0 0 5px var(--red);
@@ -90,7 +139,13 @@
             box-shadow: inset 0 0 6px var(--green);
             font-size: 13px;
         }
-        .modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+
+        .modules {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
         .module {
             position: relative;
             padding: 12px;
@@ -98,35 +153,77 @@
             border: 1px solid var(--green);
             box-shadow: 0 0 5px var(--green), inset 0 0 5px var(--green);
         }
+
         .module .type { font-size: 12px; opacity: 0.8; }
         .module .name { font-size: 16px; margin: 6px 0; }
         .module .time { font-size: 11px; color: #8aff9c; }
+
         .module button.close-btn {
             position: absolute;
-            top: 4px; right: 6px;
+            top: 4px;
+            right: 6px;
             background: transparent;
             color: var(--green);
             border: none;
             cursor: pointer;
             font-weight: bold;
         }
+
         .module button.close-btn:hover { color: var(--red); }
+
         .module[data-type="base64"] { border-color: var(--cyan); box-shadow: 0 0 5px var(--cyan), inset 0 0 5px var(--cyan); }
         .module[data-type="hex"] { border-color: var(--green); box-shadow: 0 0 5px var(--green), inset 0 0 5px var(--green); }
         .module[data-type="reverse"] { border-color: var(--orange); box-shadow: 0 0 5px var(--orange), inset 0 0 5px var(--orange); }
         .module[data-type="caesar"] { border-color: var(--purple); box-shadow: 0 0 5px var(--purple), inset 0 0 5px var(--purple); }
-        .module.corrupted { border-color: var(--red); box-shadow: 0 0 5px var(--red), inset 0 0 5px var(--red); animation: shake 0.8s infinite; }
-        @keyframes shake { 0%{transform: translate(0);} 25%{transform: translate(-1px,1px);} 50%{transform: translate(1px,-1px);} 75%{transform: translate(-1px,-1px);} 100%{transform: translate(0);} }
-        .flex { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-        .half { flex: 1; min-width: 240px; }
+
+        .module.corrupted {
+            border-color: var(--red);
+            box-shadow: 0 0 5px var(--red), inset 0 0 5px var(--red);
+            animation: shake 0.8s infinite;
+            animation-play-state: running;
+        }
+
+        .module.corrupted:hover { animation-play-state: paused; }
+
+        @keyframes shake {
+            0% { transform: translate(0); }
+            25% { transform: translate(-1px, 1px); }
+            50% { transform: translate(1px, -1px); }
+            75% { transform: translate(-1px, -1px); }
+            100% { transform: translate(0); }
+        }
+
+        .flex {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .half {
+            flex: 1;
+            min-width: 240px;
+        }
+
         .muted { color: #9bd6aa; font-size: 12px; }
+
+        @media (max-width: 768px) {
+            .container { padding: 16px 16px 60px; }
+            .panel { margin-bottom: 28px; }
+            .flex { flex-direction: column; align-items: stretch; }
+            .half { min-width: 100%; }
+            input[type="text"],
+            input[type="password"],
+            .btn { width: 100%; }
+            .modules { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
 <div class="scanlines"></div>
 <div class="container">
     <h1>CYBER RIDDLE GATEWAY</h1>
-    
+
     <div class="panel">
         <div class="title">IDENTITY VERIFICATION</div>
         <div class="flex">
@@ -142,7 +239,7 @@
 
     <div class="panel">
         <div class="title">DECRYPTOR CORE</div>
-        
+
         <div class="cipher-target-box">
             <div class="cipher-label">/// TARGET CIPHER DETECTED ///</div>
             <div id="targetCipher" class="cipher-text">WAITING FOR DATA STREAM...</div>
@@ -150,7 +247,7 @@
 
         <div class="muted">Select obtained modules to build the decryption pipeline:</div>
         <div class="modules" id="selected" style="min-height: 60px; margin: 10px 0; border: 1px dashed #333; padding: 10px;"></div>
-        
+
         <button class="btn" onclick="decrypt()">EXECUTE DECRYPTION</button>
         <div class="muted" id="output" style="margin-top: 10px; font-size: 16px; color: #fff;"></div>
     </div>
@@ -175,9 +272,9 @@
 </div>
 <script>
 const api = (action) => `api.php?action=${action}`;
-let state = { modules: [], settings: {} };
+let state = { modules: [], settings: {}, selected: [] };
 
-function log(msg, type='info') {
+function log(msg, type = 'info') {
     const consoleBox = document.getElementById('console');
     const line = document.createElement('div');
     line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
@@ -186,22 +283,19 @@ function log(msg, type='info') {
     consoleBox.scrollTop = consoleBox.scrollHeight;
 }
 
-// 新增：處理登入後的 UI 鎖定與目標顯示
 function updateUIState(studentId) {
     if (studentId) {
-        // 鎖定輸入框與按鈕
         const input = document.getElementById('studentId');
         const btn = document.getElementById('loginBtn');
         input.value = studentId;
         input.disabled = true;
         btn.disabled = true;
-        btn.textContent = "AUTH OK";
-        
+        btn.textContent = 'AUTH OK';
+
         document.getElementById('sessionInfo').textContent = `ACCESS GRANTED: ${studentId}`;
         document.getElementById('sessionInfo').style.color = 'var(--green)';
     }
-    
-    // 更新目標亂碼
+
     if (state.settings && state.settings.initial_cipher) {
         document.getElementById('targetCipher').textContent = state.settings.initial_cipher;
     }
@@ -217,8 +311,9 @@ async function login() {
     if (data.status === 'ok') {
         state.modules = data.modules;
         state.settings = data.settings || {};
+        state.selected = [];
         renderModules();
-        updateUIState(data.student_id); // 呼叫 UI 更新
+        updateUIState(data.student_id);
         log('Login accepted. Inventory synced.');
     } else {
         log('Login failed: ' + data.message, 'warn');
@@ -231,8 +326,9 @@ async function getState() {
     if (data.status === 'ok') {
         state.modules = data.modules;
         state.settings = data.settings || {};
+        state.selected = state.selected || [];
         renderModules();
-        updateUIState(data.student_id); // 呼叫 UI 更新 (如果已登入)
+        updateUIState(data.student_id);
     }
 }
 
@@ -251,7 +347,7 @@ async function unlock() {
         } else {
             log('Module unlocked: ' + data.module.name);
         }
-        document.getElementById('answer').value = ''; // 清空輸入框方便下一題
+        document.getElementById('answer').value = '';
     } else {
         log('Unlock failed: ' + (data.message || 'unknown'), 'warn');
     }
@@ -285,7 +381,7 @@ function toggleSelect(id) {
 }
 
 async function discard(id) {
-    if(!confirm('Delete this module?')) return;
+    if (!confirm('Delete this module?')) return;
     const form = new FormData();
     form.append('module_id', id);
     const res = await fetch(api('discard'), { method: 'POST', body: form });
@@ -307,9 +403,9 @@ function renderSelected() {
         const box = document.createElement('div');
         box.className = 'module' + (module.is_corrupted ? ' corrupted' : '');
         box.dataset.type = module.decoder_type || 'corrupted';
-        box.style.marginBottom = '0'; // 在 pipeline 中不需要 margin
+        box.style.marginBottom = '0';
         box.innerHTML = `<div class="type">${module.is_corrupted ? 'CORRUPTED' : module.decoder_name}</div>` +
-            `<div class="name">${module.name}</div>` + 
+            `<div class="name">${module.name}</div>` +
             `<button class="btn" style="margin-top:5px; font-size:10px; padding:2px 5px;" onclick="toggleSelect(${module.id})">REMOVE</button>`;
         wrap.appendChild(box);
     });
@@ -317,7 +413,7 @@ function renderSelected() {
 
 async function decrypt() {
     const sequence = state.selected || [];
-    if(sequence.length === 0) {
+    if (sequence.length === 0) {
         log('Pipeline is empty. Add modules first.', 'warn');
         return;
     }
@@ -325,8 +421,7 @@ async function decrypt() {
     const data = await res.json();
     if (data.status === 'ok') {
         document.getElementById('output').innerHTML = '<span style="color:#aaa">RESULT ></span> ' + data.result;
-        // 如果解出 Flag，可以給個特別特效
-        if(data.result.includes('FLAG')) {
+        if (data.result.includes('FLAG')) {
             document.getElementById('output').style.color = '#00ff41';
             document.getElementById('output').style.textShadow = '0 0 10px #00ff41';
         } else {
@@ -339,7 +434,6 @@ async function decrypt() {
     }
 }
 
-// 啟動時檢查狀態
 getState();
 </script>
 </body>
