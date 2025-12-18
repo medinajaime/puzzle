@@ -259,6 +259,11 @@ function decryptPayload(PDO $pdo): void
     $raw = file_get_contents('php://input');
     $data = json_decode($raw, true);
     $sequence = $data['decoders'] ?? [];
+    if (!is_array($sequence)) {
+        http_response_code(400);
+        echo json_encode(['status' => 'error', 'message' => 'Invalid decoder sequence']);
+        return;
+    }
 
     $cipher = fetchSettings($pdo)['initial_cipher'] ?? '';
     if (empty($sequence)) {
