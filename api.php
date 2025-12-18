@@ -98,9 +98,9 @@ function autoInit(PDO $pdo): void
     if ($count === 0) {
         $seed = [
             ['Neon Cipher', 'SPECTRUM', 'base64', 'Spectral Base64 Decoder'],
-            ['Atbash Mirror', '7E57', 'atbash', 'Atbash Mirror'],
+            ['Quantum XOR', '7E57', 'xor', 'Quantum XOR'],
             ['Mirror Gate', 'REFRACT', 'reverse', 'Reverse Mirror'],
-            ['Shift Core', 'POLAR', 'caesar', 'Caesar Shift +3'],
+            ['Byte Shifter', 'POLAR', 'byteshift', 'Byte Shifter +3'],
         ];
         $stmt = $pdo->prepare('INSERT INTO puzzles (puzzle_code, answer, decoder_type, decoder_name) VALUES (?, ?, ?, ?)');
         foreach ($seed as $p) {
@@ -423,45 +423,47 @@ function applyDecoder(string $input, string $type): string
         case 'base64':
             $decoded = base64_decode($input, true);
             return $decoded !== false ? $decoded : $input;
-        case 'atbash':
-            return atbash($input);
+        case 'xor':
+            return xorCipher($input, 0x5A);
         case 'reverse':
             return strrev($input);
-        case 'caesar':
-            return caesarShift($input, 3);
+        case 'byteshift':
+            return byteShift($input, 3);
         default:
             return $input;
     }
 }
 
-function caesarShift(string $input, int $shift): string
+function byteShift(string $input, int $shift): string
 {
+    $bytes = str_split($input);
     $result = '';
-    $shift = ($shift % 26 + 26) % 26;
-
-    foreach (str_split($input) as $char) {
-        if (ctype_alpha($char)) {
-            $base = ctype_upper($char) ? ord('A') : ord('a');
-            $offset = ord($char) - $base;
-            $rotated = ($offset + $shift) % 26;
-            $result .= chr($base + $rotated);
-        } else {
-            $result .= $char;
+    foreach ($bytes as $byte) {
+        $value = ord($byte);
+        $shifted = ($value + $shift) % 256;
+        if ($shifted < 0) {
+            $shifted += 256;
         }
+        $result .= chr($shifted);
     }
     return $result;
 }
 
-function atbash(string $input): string
+function xorCipher(string $input, int $key): string
 {
-    return strtr($input, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 'ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkjihgfedcba');
+    $bytes = str_split($input);
+    $result = '';
+    foreach ($bytes as $byte) {
+        $result .= chr(ord($byte) ^ $key);
+    }
+    return $result;
 }
 
 function buildInitialCipher(string $flag): string
 {
-    $cipher = caesarShift($flag, -3);
+    $cipher = byteShift($flag, -3);
     $cipher = strrev($cipher);
-    $cipher = atbash($cipher);
+    $cipher = xorCipher($cipher, 0x5A);
     return base64_encode($cipher);
 }
 ?>
